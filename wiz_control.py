@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import socket
 import json
 import sys
@@ -63,8 +64,9 @@ class WizLight:
 
 
 def print_usage():
-    print("""
-Usage: python3 wiz_control.py <command> [args...]
+    prog = os.path.basename(sys.argv[0]) or "wiz_control.py"
+    print(f"""
+Usage: python {prog} <command> [args...]
 
 Commands:
     discover            - Find all lights on network

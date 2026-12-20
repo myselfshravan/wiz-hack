@@ -18,10 +18,20 @@
         border-radius: 10px;
         box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
       }
-      .button-group {
+      .button-group,
+      .light-picker {
         display: flex;
+        flex-wrap: wrap;
         gap: 10px;
         margin-bottom: 20px;
+      }
+      .light-picker select,
+      .light-picker input {
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        font-size: 16px;
+        background: white;
       }
       button {
         padding: 10px 20px;
@@ -46,6 +56,10 @@
       button:hover {
         opacity: 0.9;
       }
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
       .color-control {
         margin-top: 20px;
         padding: 20px;
@@ -57,6 +71,10 @@
         padding: 10px;
         border-radius: 5px;
         background: #e9ecef;
+      }
+      .status pre {
+        margin: 0;
+        overflow-x: auto;
       }
       .color-preview {
         width: 50px;
@@ -73,6 +91,27 @@
   <body>
     <div class="container">
       <h1>Wiz Light Control</h1>
+
+      <div class="light-picker">
+        <button onclick="discoverLights()" class="info" id="discoverButton">
+          Discover
+        </button>
+        <select
+          id="lightSelect"
+          aria-label="Discovered lights"
+          onchange="selectLight(this.value)"
+        >
+          <option value="">Press Discover to find your lights</option>
+        </select>
+        <input
+          type="text"
+          id="lightIp"
+          placeholder="192.168.x.x"
+          inputmode="decimal"
+          aria-label="Light IP address"
+          onchange="selectLight(this.value)"
+        />
+      </div>
 
       <div class="button-group">
         <button onclick="turnOn()" class="primary">Turn On</button>
@@ -134,28 +173,109 @@
     </div>
 
     <script>
-      const API_URL = "http://localhost:8000";
-      const SPEED_API_URL = "http://localhost:8000/light/192.168.0.149";
-      const LIGHT_IP = "192.168.1.55, 192.168.1.44, 192.168.1.52"
+      // Every call is relative, so the page works from any machine that can
+      // reach the server: http://<server-ip>:8000 on a phone included.
+      const STORAGE_KEY = "wiz-hack.lightIp";
+      const lightSelect = document.getElementById("lightSelect");
+      const lightIp = document.getElementById("lightIp");
+
+      function loadSavedIp() {
+        try {
+          return localStorage.getItem(STORAGE_KEY) || "";
+        } catch {
+          return "";
+        }
+      }
+
+      function saveIp(ip) {
+        try {
+          localStorage.setItem(STORAGE_KEY, ip);
+        } catch {
+          // Storage disabled: the choice lasts until the page is reloaded.
+        }
+      }
+
+      function currentIp() {
+        return lightIp.value.trim();
+      }
+
+      function selectLight(ip) {
+        ip = (ip || "").trim();
+        if (!ip) return;
+        lightIp.value = ip;
+        const listed = [...lightSelect.options].some((o) => o.value === ip);
+        lightSelect.value = listed ? ip : "";
+        saveIp(ip);
+        getStatus();
+      }
+
+      // fetch() wrapper: returns the parsed JSON, or shows the API's error
+      // `detail` in the status panel and returns null.
+      async function callApi(path, options = {}) {
+        let response;
+        try {
+          response = await fetch(path, options);
+        } catch (err) {
+          showMessage(`Cannot reach the wiz-hack server: ${err.message}`);
+          return null;
+        }
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          const detail = data && data.detail !== undefined ? data.detail : response.statusText;
+          const text = typeof detail === "string" ? detail : JSON.stringify(detail);
+          showMessage(`Error ${response.status}: ${text}`);
+          return null;
+        }
+        return data;
+      }
+
+      async function callLight(action, options = {}) {
+        const ip = currentIp();
+        if (!ip) {
+          showMessage("Pick a light first: press Discover, or type its IP address.");
+          return;
+        }
+        const data = await callApi(`/light/${encodeURIComponent(ip)}/${action}`, options);
+        if (data) updateStatus(data);
+      }
+
+      async function discoverLights() {
+        const button = document.getElementById("discoverButton");
+        button.disabled = true;
+        showMessage("Looking for lights on your network...");
+        const data = await callApi("/discover");
+        button.disabled = false;
+        if (!data) return;
+
+        const lights = (data.data && data.data.lights) || [];
+        lightSelect.replaceChildren(
+          new Option(lights.length ? "Pick a light" : "No lights found", "")
+        );
+        for (const light of lights) {
+          const result = (light.response && light.response.result) || {};
+          const state = result.state === true ? " (on)" : result.state === false ? " (off)" : "";
+          lightSelect.add(new Option(`${light.ip}${state}`, light.ip));
+        }
+        if (!lights.length) {
+          showMessage(
+            "No lights answered. Check that the bulbs are powered and on the same WiFi, or type an IP address."
+          );
+          return;
+        }
+        const saved = currentIp();
+        selectLight(lights.some((light) => light.ip === saved) ? saved : lights[0].ip);
+      }
 
       async function turnOn() {
-        const response = await fetch(`${SPEED_API_URL}/on`, { method: "POST" });
-        const data = await response.json();
-        updateStatus(data);
+        await callLight("on", { method: "POST" });
       }
 
       async function turnOff() {
-        const response = await fetch(`${SPEED_API_URL}/off`, {
-          method: "POST",
-        });
-        const data = await response.json();
-        updateStatus(data);
+        await callLight("off", { method: "POST" });
       }
 
       async function getStatus() {
-        const response = await fetch(`${SPEED_API_URL}/status`);
-        const data = await response.json();
-        updateStatus(data);
+        await callLight("status");
       }
 
       async function setColor() {
@@ -164,7 +284,7 @@
         const blue = document.getElementById("blue").value;
         const brightness = document.getElementById("brightness").value;
 
-        const response = await fetch(`${SPEED_API_URL}/color`, {
+        await callLight("color", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -176,8 +296,6 @@
             brightness: parseInt(brightness),
           }),
         });
-        const data = await response.json();
-        updateStatus(data);
       }
 
       function updateColor() {
@@ -196,16 +314,29 @@
         ).style.backgroundColor = `rgb(${red},${green},${blue})`;
       }
 
+      // The status panel only ever gets text, never HTML.
       function updateStatus(data) {
-        const statusDiv = document.getElementById("status");
-        statusDiv.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+        const pre = document.createElement("pre");
+        pre.textContent = JSON.stringify(data, null, 2);
+        document.getElementById("status").replaceChildren(pre);
+      }
+
+      function showMessage(text) {
+        const p = document.createElement("p");
+        p.textContent = text;
+        document.getElementById("status").replaceChildren(p);
       }
 
       // Initialize color preview
       updateColor();
 
-      // Initial status check
-      getStatus();
+      // Saved light: show its status. First visit: discover and pick the first light.
+      const savedIp = loadSavedIp();
+      if (savedIp) {
+        selectLight(savedIp);
+      } else {
+        discoverLights();
+      }
     </script>
   </body>
 </html>

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,16 +13,28 @@ from wiz_control import WizLight
 # Resolved from this file, so the server works from any working directory
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
+
+def parse_cors_origins(value):
+    """Split a comma-separated origin list, e.g. "http://localhost:3000, https://my.app"."""
+    origins = (origin.strip().rstrip("/") for origin in (value or "").split(","))
+    return [origin for origin in origins if origin]
+
+
+# No CORS by default: the bundled web UI is served from this same origin, and
+# a wildcard would let any website you visit read and drive your lights.
+# To call the API from another origin, list it in WIZ_HACK_CORS_ORIGINS.
+CORS_ORIGINS = parse_cors_origins(os.environ.get("WIZ_HACK_CORS_ORIGINS"))
+
 app = FastAPI(title="Wiz Light Control API")
 
-# Enable CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # In production, replace with specific origins
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+if CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=CORS_ORIGINS,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 # Mount static files directory
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

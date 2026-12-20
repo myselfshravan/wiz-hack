@@ -1,17 +1,17 @@
-fastapi>=0.68.0
-uvicorn>=0.15.0
-pydantic>=1.8.0
+fastapi>=0.168.3
+uvicorn>=0.58.0
+pydantic>=2.14.4
 
 # Audio visualizer dependencies
-sounddevice>=0.4.6
-numpy>=1.24.0
+sounddevice>=0.5.6
+numpy>=2.5.5
 
 # Music file visualizer dependencies
-soundfile>=0.12.1
+soundfile>=0.14.0
 
 # Video visualizer dependencies
-opencv-python>=4.8.0
+opencv-python>=5.1.0.95
 
 # Stock market visualizer dependencies
-growwapi>=1.0.0
-python-dotenv>=1.0.0
+growwapi>=1.5.0
+python-dotenv>=1.2.4

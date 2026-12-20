@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -6,8 +7,10 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Optional
 import uvicorn
-import asyncio
 from wiz_control import WizLight
+
+# Resolved from this file, so the server works from any working directory
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(title="Wiz Light Control API")
 
@@ -21,13 +24,13 @@ app.add_middleware(
 )
 
 # Mount static files directory
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/")
 async def root():
     """Serve the web interface"""
-    return FileResponse("static/index.html")
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 class ColorRequest(BaseModel):
@@ -43,18 +46,21 @@ class LightResponse(BaseModel):
     data: Optional[dict] = None
 
 
-async def get_first_light_ip():
+# Endpoints that talk UDP are plain `def`: the socket calls block for up to 2 s,
+# so FastAPI runs them in its threadpool instead of on the event loop.
+
+
+def get_first_light_ip():
     """Helper function to get the first available light's IP"""
     light = WizLight()
-    # run the blocking discovery call in a thread and await the result
-    lights = await asyncio.get_running_loop().run_in_executor(None, light.discover)
+    lights = light.discover()
     if not lights:
         raise HTTPException(status_code=404, detail="No lights found on network")
     return lights[0]["ip"]
 
 
 @app.get("/discover", response_model=LightResponse)
-async def discover_lights():
+def discover_lights():
     """Discover all Wiz lights on the network"""
     try:
         light = WizLight()
@@ -69,10 +75,10 @@ async def discover_lights():
 
 
 @app.post("/on", response_model=LightResponse)
-async def turn_on_first_light():
+def turn_on_first_light():
     """Turn on the first discovered light"""
     try:
-        ip = await get_first_light_ip()
+        ip = get_first_light_ip()
         light = WizLight(ip)
         result = light.set_state(True)
         return {
@@ -80,15 +86,17 @@ async def turn_on_first_light():
             "message": f"Light {ip} turned on successfully",
             "data": result,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/off", response_model=LightResponse)
-async def turn_off_first_light():
+def turn_off_first_light():
     """Turn off the first discovered light"""
     try:
-        ip = await get_first_light_ip()
+        ip = get_first_light_ip()
         light = WizLight(ip)
         result = light.set_state(False)
         return {
@@ -96,15 +104,17 @@ async def turn_off_first_light():
             "message": f"Light {ip} turned off successfully",
             "data": result,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/color", response_model=LightResponse)
-async def set_first_light_color(color: ColorRequest):
+def set_first_light_color(color: ColorRequest):
     """Set color of the first discovered light"""
     try:
-        ip = await get_first_light_ip()
+        ip = get_first_light_ip()
         light = WizLight(ip)
         result = light.set_color(color.r, color.g, color.b, color.brightness)
         return {
@@ -112,15 +122,17 @@ async def set_first_light_color(color: ColorRequest):
             "message": f"Color set successfully for light {ip}",
             "data": result,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/status", response_model=LightResponse)
-async def get_first_light_status():
+def get_first_light_status():
     """Get status of the first discovered light"""
     try:
-        ip = await get_first_light_ip()
+        ip = get_first_light_ip()
         light = WizLight(ip)
         status = light.get_state()
         return {
@@ -128,12 +140,14 @@ async def get_first_light_status():
             "message": "Status retrieved successfully",
             "data": status,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/light/{ip}/status", response_model=LightResponse)
-async def get_light_status(ip: str):
+def get_light_status(ip: str):
     """Get status of a specific light"""
     try:
         light = WizLight(ip)
@@ -148,7 +162,7 @@ async def get_light_status(ip: str):
 
 
 @app.post("/light/{ip}/on", response_model=LightResponse)
-async def turn_on_light(ip: str):
+def turn_on_light(ip: str):
     """Turn on a specific light"""
     try:
         light = WizLight(ip)
@@ -163,7 +177,7 @@ async def turn_on_light(ip: str):
 
 
 @app.post("/light/{ip}/off", response_model=LightResponse)
-async def turn_off_light(ip: str):
+def turn_off_light(ip: str):
     """Turn off a specific light"""
     try:
         light = WizLight(ip)
@@ -178,7 +192,7 @@ async def turn_off_light(ip: str):
 
 
 @app.post("/light/{ip}/color", response_model=LightResponse)
-async def set_light_color(ip: str, color: ColorRequest):
+def set_light_color(ip: str, color: ColorRequest):
     """Set color and brightness of a specific light"""
     try:
         light = WizLight(ip)

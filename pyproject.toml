@@ -1,9 +1,27 @@
 [project]
 name = "wiz-hack"
 version = "0.1.0"
-description = "Add your description here"
+description = "Control Philips WiZ smart bulbs over raw UDP: music visualizer, DIY Ambilight and live stock ticker in pure Python"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "growwapi>=1.2.0",
+    "fastapi>=0.168.3",
+    "uvicorn>=0.58.0",
+    "pydantic>=2.14.4",
+    "sounddevice>=0.5.6",
+    "numpy>=2.5.5",
+    "soundfile>=0.14.0",
+    "opencv-python>=5.1.0.95",
+    "growwapi>=1.5.0",
+    "python-dotenv>=1.2.4",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "httpx>=0.29.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import socket
 import json
 import sys
@@ -16,32 +17,32 @@ class WizLight:
 
         message = {"id": 1, "method": method, "params": params}
 
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        if self.ip:
-            # Send to specific light
-            sock.sendto(json.dumps(message).encode(), (self.ip, self.port))
-            sock.settimeout(1)
-            try:
-                response, _ = sock.recvfrom(1024)
-                return json.loads(response.decode())
-            except socket.timeout:
-                return {"error": "No response from light"}
-        else:
-            # Broadcast to discover lights
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-            sock.sendto(json.dumps(message).encode(), ("255.255.255.255", self.port))
-
-            lights = []
-            sock.settimeout(2)
-            while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            if self.ip:
+                # Send to specific light
+                sock.sendto(json.dumps(message).encode(), (self.ip, self.port))
+                sock.settimeout(1)
                 try:
-                    response, addr = sock.recvfrom(1024)
-                    lights.append(
-                        {"ip": addr[0], "response": json.loads(response.decode())}
-                    )
+                    response, _ = sock.recvfrom(1024)
+                    return json.loads(response.decode())
                 except socket.timeout:
-                    break
-            return lights
+                    return {"error": "No response from light"}
+            else:
+                # Broadcast to discover lights
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                sock.sendto(json.dumps(message).encode(), ("255.255.255.255", self.port))
+
+                lights = []
+                sock.settimeout(2)
+                while True:
+                    try:
+                        response, addr = sock.recvfrom(1024)
+                        lights.append(
+                            {"ip": addr[0], "response": json.loads(response.decode())}
+                        )
+                    except socket.timeout:
+                        break
+                return lights
 
     def discover(self):
         """Discover lights on network"""
@@ -63,8 +64,9 @@ class WizLight:
 
 
 def print_usage():
-    print("""
-Usage: python3 wiz_control.py <command> [args...]
+    prog = os.path.basename(sys.argv[0]) or "wiz_control.py"
+    print(f"""
+Usage: python {prog} <command> [args...]
 
 Commands:
     discover            - Find all lights on network

@@ -6,7 +6,7 @@
 ![python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[![three ₹500 bulb hacks side by side: lights following a movie, music and the stock market](docs/demo.gif)](https://youtu.be/HyHk9IEwfuY)
+[![three ₹500 bulb hacks: lights following music, a movie and the stock market](docs/demo.gif)](https://youtu.be/HyHk9IEwfuY)
 
 philips wiz bulbs take raw JSON over UDP port 38899 from anyone on your wifi. no auth, no cloud, no app. wiz-hack
 speaks that protocol in pure python and wires it to your mic, your music, your movies and the stock market.
@@ -45,7 +45,7 @@ echo -n '{"id":1,"method":"setPilot","params":{"r":255,"g":0,"b":80,"dimming":70
 everything else is a pipeline on top of those packets:
 
 ```
-source       →  analyser                  →  mapper              →  UDP :38899  →  bulbs (~20-50 ms)
+source       →  analyser                  →  mapper              →  UDP :38899  →  bulbs
 mic / mp3       FFT: bass, mids, treble      13 audio modes
 video           k-means / frame edges        4 video modes
 stock price     change vs. today's open      green / red / yellow
@@ -148,7 +148,7 @@ python audio_visualizer.py --mode pulse --sensitivity 0.5                       
 
 **how it works:** capture audio (mic via `sounddevice`, or the file itself) → FFT splits it into bass
 (20-250 Hz), mids (250-4000 Hz) and treble (4000-20000 Hz) → each band auto-gains against its own recent peak
-→ the mode turns that into colour + brightness → UDP to every bulb in parallel, ~20-50 ms.
+→ the mode turns that into colour + brightness → UDP to every bulb in parallel.
 
 **demo tips for that viral video:**
 
@@ -162,12 +162,12 @@ python audio_visualizer.py --mode pulse --sensitivity 0.5                       
 
 okay so audio was cool, but what if your lights sync to VIDEOS? movie scenes, game footage, anything.
 
-the official way to get this is a Philips Hue Play HDMI Sync Box 8K: **₹55,840 at indian retail, before you buy a
-single Hue light.** mine is ₹500 wiz bulbs and a python script.
+philips sells a WiZ sync box for this: **₹13,990**. the Hue one is **₹55,840 before you buy a single light**.
+mine is ₹500 wiz bulbs and a python script.
 
 ```bash
 python video_visualizer.py --file movie.mp4                                  # dominant colour of the frame (default)
-python video_visualizer.py --file movie.mp4 --mode edge_analysis             # TRUE Ambilight: colours from the frame edges
+python video_visualizer.py --file movie.mp4 --mode edge_analysis             # Ambilight mode: the frame's edges spill into the room
 python video_visualizer.py --file movie.mp4 --mode average                   # plain average of every pixel
 python video_visualizer.py --file movie.mp4 --mode hybrid --audio-brightness # colour from the picture, brightness from the soundtrack
 ```
@@ -222,9 +222,9 @@ HOURS_TO_FETCH = 4
 ```
 
 ```
-[11:30:45] HDFCBANK | Price: ₹989.70 | Change: +₹7.40 (+0.75%) ↑ | Light: 🟢 GREEN (65%)
-[11:30:46] HDFCBANK | Price: ₹989.65 | Change: +₹7.35 (+0.74%) ↑ | Light: 🟢 GREEN (65%)
-[11:30:47] HDFCBANK | Price: ₹988.20 | Change: -₹1.40 (-0.14%) ↓ | Light: 🔴 RED (35%)
+[11:30:45] HDFCBANK | Price: ₹989.70 | Change: +₹7.40 (+0.75%) ↑ | Light: 🟢 GREEN (46%)
+[11:30:46] HDFCBANK | Price: ₹989.65 | Change: +₹7.35 (+0.74%) ↑ | Light: 🟢 GREEN (46%)
+[11:30:47] HDFCBANK | Price: ₹980.90 | Change: -₹1.40 (-0.14%) ↓ | Light: 🔴 RED (30%)
 ```
 
 **epic use cases:** know if you're winning without checking your screen, "yo my room turns green when i make

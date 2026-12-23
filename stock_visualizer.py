@@ -50,6 +50,7 @@ class StockVisualizer:
         # State tracking
         self.opening_price = 0
         self.current_color = config.YELLOW_COLOR
+        self.current_brightness = None
         self.running = False
 
         # Thread pool for parallel light updates
@@ -91,6 +92,14 @@ class StockVisualizer:
             time.sleep(config.TRANSITION_DELAY)
 
         self.current_color = target_color
+
+    def update_light(self, target_color, brightness):
+        """Fade to a new colour; if only the size of the move changed, just change the brightness."""
+        if target_color != self.current_color:
+            self.smooth_transition(target_color, brightness)
+        elif brightness != self.current_brightness:
+            self.light.set_color(*target_color, brightness)
+        self.current_brightness = brightness
 
     def initialize(self):
         """Initialize light and fetch opening price"""
@@ -207,9 +216,7 @@ class StockVisualizer:
                     r, g, b, brightness = self.mapper.map(day_change, day_change_perc)
                     target_color = (r, g, b)
 
-                    # Update light if color changed
-                    if target_color != self.current_color:
-                        self.smooth_transition(target_color, brightness)
+                    self.update_light(target_color, brightness)
 
                     # Get color name for display
                     color_name = self.mapper.get_color_name(day_change)

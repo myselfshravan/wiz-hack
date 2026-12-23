@@ -6,6 +6,8 @@
 ![python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+[![three ₹500 bulb hacks side by side: lights following a movie, music and the stock market](docs/demo.gif)](https://youtu.be/HyHk9IEwfuY)
+
 philips wiz bulbs take raw JSON over UDP port 38899 from anyone on your wifi. no auth, no cloud, no app. wiz-hack
 speaks that protocol in pure python and wires it to your mic, your music, your movies and the stock market.
 

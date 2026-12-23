@@ -1,6 +1,6 @@
 [project]
 name = "wiz-hack"
-version = "0.1.0"
+version = "1.0.0"
 description = "Control Philips WiZ smart bulbs over raw UDP: music visualizer, DIY Ambilight and live stock ticker in pure Python"
 readme = "README.md"
 requires-python = ">=3.13"
